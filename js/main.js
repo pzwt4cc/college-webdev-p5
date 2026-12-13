@@ -14,8 +14,22 @@ const restaurants = document.querySelector(".restaurants");
 const menu = document.querySelector(".menu");
 const cardsRestaurants = document.querySelector(".cards-restaurants");
 const cardsMenu = document.querySelector(".cards-menu");
+const restaurantTitle = document.querySelector(".restaurant-title");
+const rating = document.querySelector(".menu .rating");
+const minPrice = document.querySelector(".menu .price");
+const category = document.querySelector(".menu .category");
 
 let login = localStorage.getItem("gloDelivery");
+
+const getData = async function (url) {
+  const response = await fetch(url);
+  if (!response.ok) {
+    throw new Error(
+      `Помилка за адресою ${url}, статус помилки ${response.status}`,
+    );
+  }
+  return await response.json();
+};
 
 function toggleModalAuth() {
   const isOpen = modalAuth.classList.toggle("is-open");
@@ -105,19 +119,27 @@ function checkAuth() {
   }
 }
 
-function createCardRestaurant() {
+function createCardRestaurant({
+  image,
+  kitchen,
+  name,
+  price,
+  products,
+  stars,
+  time_of_delivery: timeOfDelivery,
+}) {
   const card = `
-    <a class="card card-restaurant">
-      <img src="img/pizza-plus/preview.jpg" alt="image" class="card-image" />
+    <a class="card card-restaurant" data-products="${products}" data-name="${name}" data-stars="${stars}" data-price="${price}" data-kitchen="${kitchen}">
+      <img src="${image}" alt="image" class="card-image" />
       <div class="card-text">
         <div class="card-heading">
-          <h3 class="card-title">Піца плюс</h3>
-          <span class="card-tag tag">50 хвилин</span>
+          <h3 class="card-title">${name}</h3>
+          <span class="card-tag tag">${timeOfDelivery} хв</span>
         </div>
         <div class="card-info">
-          <div class="rating">4.5</div>
-          <div class="price">від 200 ₴</div>
-          <div class="category">Піца</div>
+          <div class="rating">${stars}</div>
+          <div class="price">від ${price} ₴</div>
+          <div class="category">${kitchen}</div>
         </div>
       </div>
     </a>
@@ -126,29 +148,28 @@ function createCardRestaurant() {
   cardsRestaurants.insertAdjacentHTML("beforeend", card);
 }
 
-function createCardGood() {
+function createCardGood({ description, id, image, name, price }) {
   const card = document.createElement("div");
   card.className = "card";
+  card.id = id;
 
   card.insertAdjacentHTML(
     "beforeend",
     `
-    <img src="img/pizza-plus/pizza-vesuvius.jpg" alt="image" class="card-image" />
+    <img src="${image}" alt="image" class="card-image" />
     <div class="card-text">
       <div class="card-heading">
-        <h3 class="card-title card-title-reg">Піца Везувій</h3>
+        <h3 class="card-title card-title-reg">${name}</h3>
       </div>
       <div class="card-info">
-        <div class="ingredients">
-          Соус томатний, сир «Моцарелла», шинка, пепероні, перець «Халапіння», соус «Тобаско», томати.
-        </div>
+        <div class="ingredients">${description}</div>
       </div>
       <div class="card-buttons">
         <button class="button button-primary button-add-cart">
           <span class="button-card-text">У кошик</span>
           <span class="button-cart-svg"></span>
         </button>
-        <strong class="card-price-bold">545 ₴</strong>
+        <strong class="card-price-bold">${price} ₴</strong>
       </div>
     </div>
   `,
@@ -174,9 +195,14 @@ function openGoods(event) {
   restaurants.classList.add("hide");
   menu.classList.remove("hide");
 
-  createCardGood();
-  createCardGood();
-  createCardGood();
+  restaurantTitle.textContent = restaurant.dataset.name;
+  rating.textContent = restaurant.dataset.stars;
+  minPrice.textContent = `від ${restaurant.dataset.price} ₴`;
+  category.textContent = restaurant.dataset.kitchen;
+
+  getData(`./db/${restaurant.dataset.products}`).then((data) => {
+    data.forEach(createCardGood);
+  });
 }
 
 loginInput.addEventListener("input", () => {
@@ -197,9 +223,9 @@ modalAuth.addEventListener("click", (event) => {
 
 if (cardsRestaurants) {
   cardsRestaurants.addEventListener("click", openGoods);
-  createCardRestaurant();
-  createCardRestaurant();
-  createCardRestaurant();
+  getData("./db/partners.json").then((data) => {
+    data.forEach(createCardRestaurant);
+  });
 }
 
 if (logo) {

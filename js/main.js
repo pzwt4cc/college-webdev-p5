@@ -8,6 +8,12 @@ const loginInput = document.querySelector("#login");
 const passwordInput = document.querySelector("#password");
 const userName = document.querySelector(".user-name");
 const buttonOut = document.querySelector(".button-out");
+const cartButton = document.querySelector("#cart-button");
+const modal = document.querySelector(".modal-cart");
+const close = document.querySelector(".close");
+const modalBody = document.querySelector(".modal-cart .modal-body");
+const modalPrice = document.querySelector(".modal-pricetag");
+const buttonClearCart = document.querySelector(".clear-cart");
 const logo = document.querySelector(".logo");
 const containerPromo = document.querySelector(".container-promo");
 const restaurants = document.querySelector(".restaurants");
@@ -21,6 +27,12 @@ const category = document.querySelector(".menu .category");
 
 let login = localStorage.getItem("gloDelivery");
 
+const cart = JSON.parse(localStorage.getItem("gloDeliveryCart")) || [];
+
+function saveCart() {
+  localStorage.setItem("gloDeliveryCart", JSON.stringify(cart));
+}
+
 const getData = async function (url) {
   const response = await fetch(url);
   if (!response.ok) {
@@ -30,6 +42,15 @@ const getData = async function (url) {
   }
   return await response.json();
 };
+
+function toggleModal() {
+  const isOpen = modal.classList.toggle("is-open");
+  if (isOpen) {
+    disableScroll();
+  } else {
+    enableScroll();
+  }
+}
 
 function toggleModalAuth() {
   const isOpen = modalAuth.classList.toggle("is-open");
@@ -62,6 +83,7 @@ function authorized() {
     buttonAuth.style.display = "";
     userName.style.display = "";
     buttonOut.style.display = "";
+    cartButton.style.display = "";
     userName.textContent = "";
     logInForm.reset();
     buttonOut.removeEventListener("click", logOut);
@@ -73,6 +95,7 @@ function authorized() {
   buttonAuth.style.display = "none";
   userName.style.display = "inline";
   buttonOut.style.display = "flex";
+  cartButton.style.display = "flex";
   buttonOut.addEventListener("click", logOut);
 }
 
@@ -151,7 +174,6 @@ function createCardRestaurant({
 function createCardGood({ description, id, image, name, price }) {
   const card = document.createElement("div");
   card.className = "card";
-  card.id = id;
 
   card.insertAdjacentHTML(
     "beforeend",
@@ -165,11 +187,11 @@ function createCardGood({ description, id, image, name, price }) {
         <div class="ingredients">${description}</div>
       </div>
       <div class="card-buttons">
-        <button class="button button-primary button-add-cart">
+        <button class="button button-primary button-add-cart" id="${id}">
           <span class="button-card-text">У кошик</span>
           <span class="button-cart-svg"></span>
         </button>
-        <strong class="card-price-bold">${price} ₴</strong>
+        <strong class="card-price card-price-bold">${price} ₴</strong>
       </div>
     </div>
   `,
@@ -205,6 +227,79 @@ function openGoods(event) {
   });
 }
 
+function addToCart(e) {
+  const target = e.target;
+  const buttonAddToCart = target.closest(".button-add-cart");
+
+  if (buttonAddToCart) {
+    const card = target.closest(".card");
+    const title = card.querySelector(".card-title-reg").textContent;
+    const cost = card.querySelector(".card-price").textContent;
+    const id = buttonAddToCart.id;
+
+    const food = cart.find((item) => item.id === id);
+
+    if (food) {
+      food.count += 1;
+    } else {
+      cart.push({
+        id,
+        title,
+        cost,
+        count: 1,
+      });
+    }
+
+    saveCart();
+  }
+}
+
+function renderCart() {
+  modalBody.textContent = "";
+
+  cart.forEach(({ id, title, cost, count }) => {
+    const itemCart = `
+      <div class="food-row">
+        <span class="food-name">${title}</span>
+        <strong class="food-price">${cost}</strong>
+        <div class="food-counter">
+          <button class="counter-button counter-minus" data-id="${id}">-</button>
+          <span class="counter">${count}</span>
+          <button class="counter-button counter-plus" data-id="${id}">+</button>
+        </div>
+      </div>
+    `;
+
+    modalBody.insertAdjacentHTML("afterbegin", itemCart);
+  });
+
+  const totalPrice = cart.reduce((result, item) => {
+    return result + parseFloat(item.cost) * item.count;
+  }, 0);
+
+  modalPrice.textContent = `${totalPrice} ₴`;
+}
+
+function changeCount(e) {
+  const target = e.target;
+
+  if (target.classList.contains("counter-button")) {
+    const food = cart.find((item) => item.id === target.dataset.id);
+    if (!food) return;
+
+    if (target.classList.contains("counter-minus")) {
+      food.count--;
+      if (food.count === 0) {
+        cart.splice(cart.indexOf(food), 1);
+      }
+    }
+    if (target.classList.contains("counter-plus")) food.count++;
+
+    saveCart();
+    renderCart();
+  }
+}
+
 loginInput.addEventListener("input", () => {
   loginInput.style.borderColor = "";
   loginInput.style.borderStyle = "";
@@ -215,11 +310,35 @@ passwordInput.addEventListener("input", () => {
   passwordInput.style.borderStyle = "";
 });
 
-modalAuth.addEventListener("click", (event) => {
-  if (event.target.classList.contains("is-open")) {
+modalAuth.addEventListener("click", (e) => {
+  if (e.target.classList.contains("is-open")) {
     toggleModalAuth();
   }
 });
+
+modal.addEventListener("click", (e) => {
+  if (e.target.classList.contains("is-open")) {
+    toggleModal();
+  }
+});
+
+cartButton.addEventListener("click", () => {
+  renderCart();
+  toggleModal();
+});
+
+close.addEventListener("click", toggleModal);
+modalBody.addEventListener("click", changeCount);
+
+buttonClearCart.addEventListener("click", () => {
+  cart.length = 0;
+  saveCart();
+  renderCart();
+});
+
+if (cardsMenu) {
+  cardsMenu.addEventListener("click", addToCart);
+}
 
 if (cardsRestaurants) {
   cardsRestaurants.addEventListener("click", openGoods);
@@ -229,8 +348,8 @@ if (cardsRestaurants) {
 }
 
 if (logo) {
-  logo.addEventListener("click", (event) => {
-    event.preventDefault();
+  logo.addEventListener("click", (e) => {
+    e.preventDefault();
     showRestaurants();
   });
 }
